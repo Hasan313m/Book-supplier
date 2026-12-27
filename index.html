@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مُطْبع - صانع الملازم والكتيبات للطباعة (PDF Imposition)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Tajawal & Cairo -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF-lib for generating PDFs client-side -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- PDF.js for rendering live previews -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .sheet-shadow {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+        }
+        .paper-texture {
+            background-image: linear-gradient(to right, rgba(0,0,0,0.03) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.06) 50%, rgba(255,255,255,0) 52%, rgba(0,0,0,0.03) 100%);
+        }
+        .dropzone-active {
+            border-color: #2563eb !important;
+            background-color: #eff6ff !important;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-xl shadow-md">
+                    <i data-lucide="book-open" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight">صانع الملازم والكتيبات</h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">تجهيز ملفات PDF للطباعة والتجليد الاحترافي داخل المتصفح</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs sm:text-sm bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+                <span class="text-slate-200">معالجة محلية آمنة 100%</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Notification Banner -->
+        <div id="notification-area" class="hidden mb-6 rounded-xl p-4 flex items-start gap-3 shadow-sm border">
+            <i id="notif-icon" data-lucide="info" class="w-5 h-5 mt-0.5 shrink-0"></i>
+            <div class="flex-1 text-sm" id="notif-text"></div>
+            <button onclick="hideNotification()" class="text-current opacity-60 hover:opacity-100">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Upload Section (Visible when no file is loaded or small bar when loaded) -->
+        <div id="upload-section" class="mb-6">
+            <label for="pdf-upload" id="dropzone" class="flex flex-col items-center justify-center w-full h-64 sm:h-72 border-2 border-dashed border-slate-300 rounded-2xl bg-white hover:bg-slate-50 transition-all cursor-pointer shadow-sm group">
+                <div class="flex flex-col items-center justify-center pt-5 pb-6 px-4 text-center">
+                    <div class="p-4 bg-blue-50 text-blue-600 rounded-full mb-4 group-hover:scale-110 transition-transform">
+                        <i data-lucide="upload-cloud" class="w-10 h-10"></i>
+                    </div>
+                    <p class="mb-2 text-lg font-bold text-slate-700">اسحب وأفلت ملف PDF هنا أو انقر للاختيار</p>
+                    <p class="text-sm text-slate-500 max-w-md">يتم تحويل الملف بالكامل داخل جهازك دون رفعه لأي خادم. مناسب للكتب، المذكرات، والمجلات.</p>
+                </div>
+                <input id="pdf-upload" type="file" accept="application/pdf" class="hidden" />
+            </label>
+        </div>
+
+        <!-- Loaded File Bar -->
+        <div id="file-info-bar" class="hidden mb-6 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-red-50 text-red-600 p-2.5 rounded-xl">
+                    <i data-lucide="file-text" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h2 id="file-name-display" class="font-bold text-slate-800 text-sm sm:text-base truncate max-w-[200px] sm:max-w-md">document.pdf</h2>
+                    <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+                        <span id="file-pages-display">0 صفحة</span>
+                        <span>•</span>
+                        <span id="file-size-display">0 MB</span>
+                        <span>•</span>
+                        <span id="file-sig-summary" class="text-blue-600 font-semibold">0 ملزمة</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="pdf-upload" class="cursor-pointer px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors flex items-center gap-2">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span>تغيير الملف</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Workspace Grid (Hidden until PDF is loaded) -->
+        <div id="workspace" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Settings Sidebar (Right Column in RTL) -->
+            <div class="lg:col-span-4 space-y-5">
+                
+                <!-- Card 1: Signature & Binding -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center gap-2">
+                        <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
+                        <h3 class="font-bold text-slate-800 text-sm">إعدادات الملازم والتجليد</h3>
+                    </div>
+                    <div class="p-5 space-y-4">
+                        <!-- Signature Size -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">عدد الصفحات في كل ملزمة (Signature)</label>
+                            <select id="signature-size" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 block p-2.5 outline-none">
+                                <option value="4">4 صفحات (ورقة واحدة مطوية)</option>
+                                <option value="8">8 صفحات (ورقتان)</option>
+                                <option value="12">12 صفحة (3 أوراق)</option>
+                                <option value="16" selected>16 صفحة (4 أوراق - قياسي للكتب)</option>
+                                <option value="20">20 صفحة (5 أوراق)</option>
+                                <option value="24">24 صفحة (6 أوراق)</option>
+                                <option value="28">28 صفحة (7 أوراق)</option>
+                                <option value="32">32 صفحة (8 أوراق)</option>
+                                <option value="custom">مخصص (مضاعفات الرقم 4)</option>
+                            </select>
+                            <div id="custom-sig-container" class="hidden mt-2">
+                                <input type="number" id="custom-sig-size" min="4" step="4" value="16" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-xl p-2 outline-none" placeholder="أدخل مضاعفات 4 مثل: 36">
+                                <p class="text-[11px] text-slate-500 mt-1">يجب أن يكون العدد من مضاعفات 4 (4، 8، 12...)</p>
+                            </div>
+                        </div>
+
+                        <!-- Binding Direction -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">اتجاه القراءة والتجليد</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" data-dir="rtl" class="dir-btn active-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-blue-600 text-white border-blue-600 shadow-sm">
+                                    <i data-lucide="align-right" class="w-4 h-4"></i>
+                                    <span>عربي (يمين ← يسار)</span>
+                                </button>
+                                <button type="button" data-dir="ltr" class="dir-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-white text-slate-600 border-slate-300 hover:bg-slate-50">
+                                    <i data-lucide="align-left" class="w-4 h-4"></i>
+                                    <span>إنجليزي (يسار → يمين)</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Orientation & Duplex -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center gap-2">
+                        <i data-lucide="printer" class="w-4 h-4 text-blue-600"></i>
+                        <h3 class="font-bold text-slate-800 text-sm">اتجاه الورقة والطباعة على الوجهين</h3>
+                    </div>
+                    <div class="p-5 space-y-4">
+                        <!-- Duplex Flip -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع قلب الورقة (Duplex Flip)</label>
+                            <select id="duplex-flip" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl p-2.5 outline-none">
+                                <option value="short" selected>قلب من الحافة القصيرة (Short-Edge - طبيعي للأفقي)</option>
+                                <option value="long">قلب من الحافة الطويلة (Long-Edge - تدوير الظهر 180°)</option>
+                            </select>
+                        </div>
+
+                        <!-- Manual Rotation -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">تدوير إضافي للصفحات المزدوجة (يدوي)</label>
+                            <select id="manual-rotation" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl p-2.5 outline-none">
+                                <option value="0" selected>0° (بدون تدوير)</option>
+                                <option value="90">90° مع عقارب الساعة</option>
+                                <option value="180">180° (مقلوب)</option>
+                                <option value="270">270° عكس عقارب الساعة</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3: Margins -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center gap-2">
+                        <i data-lucide="maximize-2" class="w-4 h-4 text-blue-600"></i>
+                        <h3 class="font-bold text-slate-800 text-sm">الهوامش بالمليمتر (mm)</h3>
+                    </div>
+                    <div class="p-5 space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">نمط الهوامش</label>
+                            <select id="margin-mode" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-xl p-2.5 outline-none">
+                                <option value="none" selected>بدون هوامش إضافية</option>
+                                <option value="inner">هامش داخلي فقط (للكبس والتجليد - Gutter)</option>
+                                <option value="outer">هامش خارجي فقط (للقص - Trim/Bleed)</option>
+                                <option value="both">هامش داخلي وخارجي معاً</option>
+                            </select>
+                        </div>
+
+                        <div id="margin-inputs" class="hidden grid grid-cols-3 gap-2 pt-1">
+                            <div id="wrap-inner-margin">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">داخلي (mm)</label>
+                                <input type="number" id="inner-margin" value="5" min="0" max="50" step="0.5" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-lg p-2 outline-none">
+                            </div>
+                            <div id="wrap-outer-margin">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">خارجي (mm)</label>
+                                <input type="number" id="outer-margin" value="5" min="0" max="50" step="0.5" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-lg p-2 outline-none">
+                            </div>
+                            <div id="wrap-tb-margin">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">علوي/سفلي</label>
+                                <input type="number" id="tb-margin" value="5" min="0" max="50" step="0.5" class="w-full bg-slate-50 border border-slate-300 text-sm rounded-lg p-2 outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 4: Fold Line & Crop Marks -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="bg-slate-50 px-5 py-3.5 border-b border-slate-200 flex items-center gap-2">
+                        <i data-lucide="scissors" class="w-4 h-4 text-blue-600"></i>
+                        <h3 class="font-bold text-slate-800 text-sm">خط المنتصف للطي وعلامات القص</h3>
+                    </div>
+                    <div class="p-5 space-y-4">
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" id="enable-fold-line" checked class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                            <span class="text-sm font-semibold text-slate-700">إظهار خط المنتصف للطي (Center Fold Line)</span>
+                        </label>
+
+                        <div id="fold-line-options" class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">النمط</label>
+                                <select id="fold-style" class="w-full bg-slate-50 border border-slate-300 text-xs rounded-lg p-2 outline-none">
+                                    <option value="dashed" selected>متقطع</option>
+                                    <option value="solid">متصل</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">السماكة (pt)</label>
+                                <input type="number" id="fold-width" value="0.75" min="0.25" max="5" step="0.25" class="w-full bg-slate-50 border border-slate-300 text-xs rounded-lg p-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">اللون</label>
+                                <input type="color" id="fold-color" value="#94a3b8" class="w-full h-8 p-0.5 bg-slate-50 border border-slate-300 rounded-lg cursor-pointer">
+                            </div>
+                        </div>
+
+                        <div class="border-t border-slate-100 pt-3">
+                            <label class="flex items-center gap-3 cursor-pointer">
+                                <input type="checkbox" id="enable-crop-marks" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
+                                <span class="text-sm font-semibold text-slate-700">إظهار علامات القص الخارجية (Crop Marks)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons Card -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+                    <button id="btn-generate-all" onclick="generatePDF(false)" class="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm sm:text-base">
+                        <i data-lucide="download" class="w-5 h-5"></i>
+                        <span>تجهيز وتحميل ملف الطباعة (PDF)</span>
+                    </button>
+
+                    <button id="btn-generate-split" onclick="generatePDF(true)" class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all flex items-center justify-center gap-2 text-xs sm:text-sm">
+                        <i data-lucide="folder-down" class="w-4 h-4"></i>
+                        <span>تحميل كل ملزمة في ملف منفصل</span>
+                    </button>
+
+                    <!-- Progress Bar -->
+                    <div id="progress-container" class="hidden pt-2">
+                        <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
+                            <span id="progress-status">جاري المعالجة...</span>
+                            <span id="progress-percent">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                            <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Live Preview Area (Left Column in RTL) -->
+            <div class="lg:col-span-8 space-y-4">
+                
+                <!-- Preview Header / Stats -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="eye" class="w-5 h-5 text-blue-600"></i>
+                        <h3 class="font-bold text-slate-800">معاينة حية للأوراق المجمعة</h3>
+                    </div>
+                    
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-bold text-slate-500">عرض الملزمة:</label>
+                        <select id="preview-sig-filter" class="bg-slate-50 border border-slate-300 text-xs font-bold text-slate-700 rounded-lg px-2.5 py-1.5 outline-none">
+                            <!-- Filled dynamically -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Summary Pills -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                        <div class="text-[11px] text-slate-500 font-semibold">الصفحات الأصلية</div>
+                        <div id="stat-orig-pages" class="text-lg font-extrabold text-slate-800 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                        <div class="text-[11px] text-slate-500 font-semibold">الصفحات البيضاء المضافة</div>
+                        <div id="stat-blank-pages" class="text-lg font-extrabold text-amber-600 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                        <div class="text-[11px] text-slate-500 font-semibold">إجمالي الملازم</div>
+                        <div id="stat-signatures" class="text-lg font-extrabold text-blue-600 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 text-center">
+                        <div class="text-[11px] text-slate-500 font-semibold">أوراق الطباعة (وجه+ظهر)</div>
+                        <div id="stat-sheets" class="text-lg font-extrabold text-emerald-600 mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <!-- Sheets Preview Grid -->
+                <div id="preview-sheets-container" class="space-y-6 pb-10">
+                    <!-- Rendered dynamically -->
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // Initialize PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Global State
+        const state = {
+            file: null,
+            fileName: 'document',
+            pdfBytes: null,
+            pdfJsDoc: null,
+            totalOrigPages: 0,
+            signatureSize: 16,
+            bindingDir: 'rtl', // 'rtl' or 'ltr'
+            duplexFlip: 'short', // 'short' or 'long'
+            manualRotation: 0,
+            marginMode: 'none',
+            innerMarginMm: 5,
+            outerMarginMm: 5,
+            tbMarginMm: 5,
+            enableFoldLine: true,
+            foldStyle: 'dashed',
+            foldWidth: 0.75,
+            foldColor: '#94a3b8',
+            enableCropMarks: false,
+            signaturesData: [], // Array of signatures, each containing sheets
+            selectedSigIndex: 0
+        };
+
+        const MM_TO_PT = 72 / 25.4;
+
+        // DOM Elements
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('pdf-upload');
+        const uploadSection = document.getElementById('upload-section');
+        const fileInfoBar = document.getElementById('file-info-bar');
+        const workspace = document.getElementById('workspace');
+        const previewContainer = document.getElementById('preview-sheets-container');
+        const previewSigFilter = document.getElementById('preview-sig-filter');
+
+        // Helper: Notifications
+        function showNotification(message, type = 'info') {
+            const area = document.getElementById('notification-area');
+            const icon = document.getElementById('notif-icon');
+            const text = document.getElementById('notif-text');
+
+            area.className = 'mb-6 rounded-xl p-4 flex items-start gap-3 shadow-sm border';
+            if (type === 'warning') {
+                area.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+                icon.setAttribute('data-lucide', 'alert-triangle');
+            } else if (type === 'error') {
+                area.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+                icon.setAttribute('data-lucide', 'alert-circle');
+            } else if (type === 'success') {
+                area.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+                icon.setAttribute('data-lucide', 'check-circle-2');
+            } else {
+                area.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-800');
+                icon.setAttribute('data-lucide', 'info');
+            }
+            text.innerHTML = message;
+            area.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function hideNotification() {
+            document.getElementById('notification-area').classList.add('hidden');
+        }
+
+        // Drag and Drop events
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            }, false);
+        });
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone.addEventListener(eventName, () => dropzone.classList.add('dropzone-active'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, () => dropzone.classList.remove('dropzone-active'), false);
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) handleFile(files[0]);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        });
+
+        // Handle uploaded PDF file
+        async function handleFile(file) {
+            if (file.type !== 'application/pdf') {
+                showNotification('الرجاء اختيار ملف PDF صالح فقط.', 'error');
+                return;
+            }
+
+            try {
+                state.file = file;
+                state.fileName = file.name.replace(/\.pdf$/i, '');
+                const arrayBuffer = await file.arrayBuffer();
+                state.pdfBytes = new Uint8Array(arrayBuffer);
+
+                // Load with PDF.js for previews
+                const loadingTask = pdfjsLib.getDocument({ data: state.pdfBytes.slice() });
+                state.pdfJsDoc = await loadingTask.promise;
+                state.totalOrigPages = state.pdfJsDoc.numPages;
+
+                // Update UI visibility
+                uploadSection.classList.add('hidden');
+                fileInfoBar.classList.remove('hidden');
+                workspace.classList.remove('hidden');
+
+                document.getElementById('file-name-display').textContent = file.name;
+                document.getElementById('file-pages-display').textContent = `${state.totalOrigPages} صفحة`;
+                document.getElementById('file-size-display').textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+                recalculateImposition();
+            } catch (err) {
+                console.error(err);
+                showNotification('حدث خطأ أثناء قراءة ملف PDF. تأكد من أن الملف غير محمي بكلمة مرور وغير تالف.', 'error');
+            }
+        }
+
+        // UI Event Listeners for Settings
+        document.getElementById('signature-size').addEventListener('change', (e) => {
+            const customContainer = document.getElementById('custom-sig-container');
+            if (e.target.value === 'custom') {
+                customContainer.classList.remove('hidden');
+                state.signatureSize = Math.max(4, Math.ceil(parseInt(document.getElementById('custom-sig-size').value || 16) / 4) * 4);
+            } else {
+                customContainer.classList.add('hidden');
+                state.signatureSize = parseInt(e.target.value);
+            }
+            recalculateImposition();
+        });
+
+        document.getElementById('custom-sig-size').addEventListener('input', (e) => {
+            let val = parseInt(e.target.value);
+            if (!isNaN(val) && val >= 4 && val % 4 === 0) {
+                state.signatureSize = val;
+                recalculateImposition();
+            }
+        });
+
+        document.querySelectorAll('.dir-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.dir-btn').forEach(b => {
+                    b.classList.remove('bg-blue-600', 'text-white', 'border-blue-600', 'shadow-sm');
+                    b.classList.add('bg-white', 'text-slate-600', 'border-slate-300');
+                });
+                btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600', 'shadow-sm');
+                btn.classList.remove('bg-white', 'text-slate-600', 'border-slate-300');
+                state.bindingDir = btn.dataset.dir;
+                recalculateImposition();
+            });
+        });
+
+        document.getElementById('duplex-flip').addEventListener('change', (e) => {
+            state.duplexFlip = e.target.value;
+            renderPreview();
+        });
+
+        document.getElementById('manual-rotation').addEventListener('change', (e) => {
+            state.manualRotation = parseInt(e.target.value);
+            renderPreview();
+        });
+
+        document.getElementById('margin-mode').addEventListener('change', (e) => {
+            state.marginMode = e.target.value;
+            const inputs = document.getElementById('margin-inputs');
+            const wInner = document.getElementById('wrap-inner-margin');
+            const wOuter = document.getElementById('wrap-outer-margin');
+            if (state.marginMode === 'none') {
+                inputs.classList.add('hidden');
+            } else {
+                inputs.classList.remove('hidden');
+                wInner.style.display = (state.marginMode === 'inner' || state.marginMode === 'both') ? 'block' : 'none';
+                wOuter.style.display = (state.marginMode === 'outer' || state.marginMode === 'both') ? 'block' : 'none';
+            }
+            renderPreview();
+        });
+
+        ['inner-margin', 'outer-margin', 'tb-margin'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value) || 0;
+                if (id === 'inner-margin') state.innerMarginMm = val;
+                if (id === 'outer-margin') state.outerMarginMm = val;
+                if (id === 'tb-margin') state.tbMarginMm = val;
+                renderPreview();
+            });
+        });
+
+        document.getElementById('enable-fold-line').addEventListener('change', (e) => {
+            state.enableFoldLine = e.target.checked;
+            document.getElementById('fold-line-options').style.opacity = state.enableFoldLine ? '1' : '0.4';
+            renderPreview();
+        });
+
+        document.getElementById('fold-style').addEventListener('change', (e) => {
+            state.foldStyle = e.target.value;
+            renderPreview();
+        });
+        document.getElementById('fold-width').addEventListener('input', (e) => {
+            state.foldWidth = parseFloat(e.target.value) || 0.75;
+            renderPreview();
+        });
+        document.getElementById('fold-color').addEventListener('input', (e) => {
+            state.foldColor = e.target.value;
+            renderPreview();
+        });
+        document.getElementById('enable-crop-marks').addEventListener('change', (e) => {
+            state.enableCropMarks = e.target.checked;
+            renderPreview();
+        });
+
+        previewSigFilter.addEventListener('change', (e) => {
+            state.selectedSigIndex = parseInt(e.target.value);
+            renderPreview();
+        });
+
+        /**
+         * Core Book Imposition Algorithm
+         * Calculates signatures and sheet sides (front/back) with left/right page numbers
+         */
+        function recalculateImposition() {
+            if (!state.totalOrigPages) return;
+
+            const sigSize = state.signatureSize;
+            const totalSigs = Math.ceil(state.totalOrigPages / sigSize);
+            const paddedTotal = totalSigs * sigSize;
+            const blankPagesAdded = paddedTotal - state.totalOrigPages;
+
+            state.signaturesData = [];
+
+            for (let s = 0; s < totalSigs; s++) {
+                const startPage = s * sigSize + 1;
+                const endPage = startPage + sigSize - 1;
+                const sheetsCount = sigSize / 4;
+                const sheets = [];
+
+                for (let i = 0; i < sheetsCount; i++) {
+                    // Saddle-stitch order inside this signature
+                    const pOuterLeft = endPage - (i * 2);
+                    const pOuterRight = startPage + (i * 2);
+                    const pInnerLeft = startPage + (i * 2) + 1;
+                    const pInnerRight = endPage - (i * 2) - 1;
+
+                    let frontLeft, frontRight, backLeft, backRight;
+
+                    if (state.bindingDir === 'rtl') {
+                        // Arabic (Right to Left): Page 1 is on the LEFT of the Front cover
+                        // Front: [ Page 1 (Left) | Page 16 (Right) ]
+                        // Back:  [ Page 15 (Left) | Page 2 (Right) ]
+                        frontLeft = pOuterRight;
+                        frontRight = pOuterLeft;
+                        backLeft = pInnerRight;
+                        backRight = pInnerLeft;
+                    } else {
+                        // English (Left to Right): Page 1 is on the RIGHT of the Front cover
+                        // Front: [ Page 16 (Left) | Page 1 (Right) ]
+                        // Back:  [ Page 2 (Left) | Page 15 (Right) ]
+                        frontLeft = pOuterLeft;
+                        frontRight = pOuterRight;
+                        backLeft = pInnerLeft;
+                        backRight = pInnerRight;
+                    }
+
+                    sheets.push({
+                        sheetNumber: i + 1,
+                        front: {
+                            left: frontLeft > state.totalOrigPages ? null : frontLeft,
+                            right: frontRight > state.totalOrigPages ? null : frontRight
+                        },
+                        back: {
+                            left: backLeft > state.totalOrigPages ? null : backLeft,
+                            right: backRight > state.totalOrigPages ? null : backRight
+                        }
+                    });
+                }
+
+                state.signaturesData.push({
+                    sigNumber: s + 1,
+                    startPage,
+                    endPage: Math.min(endPage, state.totalOrigPages),
+                    sheets
+                });
+            }
+
+            // Update Stats
+            document.getElementById('stat-orig-pages').textContent = state.totalOrigPages;
+            document.getElementById('stat-blank-pages').textContent = blankPagesAdded;
+            document.getElementById('stat-signatures').textContent = totalSigs;
+            document.getElementById('stat-sheets').textContent = (paddedTotal / 4);
+            document.getElementById('file-sig-summary').textContent = `${totalSigs} ملزمة × ${sigSize} ص`;
+
+            if (blankPagesAdded > 0) {
+                showNotification(`تمت إضافة <b>${blankPagesAdded} صفحات بيضاء فارغة</b> في نهاية الملزمة الأخيرة تلقائياً ليكتمل تقسيم الكتاب على ملازم من ${sigSize} صفحة.`, 'warning');
+            } else {
+                hideNotification();
+            }
+
+            // Populate signature filter dropdown
+            previewSigFilter.innerHTML = '';
+            state.signaturesData.forEach((sig, idx) => {
+                const opt = document.createElement('option');
+                opt.value = idx;
+                opt.textContent = `ملزمة ${sig.sigNumber} (ص ${sig.startPage} - ص ${sig.endPage})`;
+                previewSigFilter.appendChild(opt);
+            });
+
+            if (state.selectedSigIndex >= state.signaturesData.length) {
+                state.selectedSigIndex = 0;
+            }
+            previewSigFilter.value = state.selectedSigIndex;
+
+            renderPreview();
+        }
+
+        /**
+         * Render Live Visual Preview of Sheets for the selected Signature
+         */
+        async function renderPreview() {
+            if (!state.signaturesData.length) return;
+            const sig = state.signaturesData[state.selectedSigIndex];
+            previewContainer.innerHTML = '';
+
+            // Limit preview rendering to first 8 sheets of the selected signature to keep UI snappy
+            for (const sheet of sig.sheets) {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+
+                const header = document.createElement('div');
+                header.className = 'bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700';
+                header.innerHTML = `
+                    <span>ملزمة ${sig.sigNumber} — الورقة ${sheet.sheetNumber}</span>
+                    <span class="text-slate-500 font-normal">وجه الورقة + ظهر الورقة</span>
+                `;
+                card.appendChild(header);
+
+                const body = document.createElement('div');
+                body.className = 'p-4 grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-100/60';
+
+                // Front Side
+                const frontEl = createSidePreviewElement(
+                    `الوجه (Front)`,
+                    sheet.front.left,
+                    sheet.front.right,
+                    false
+                );
+                // Back Side
+                const backEl = createSidePreviewElement(
+                    `الظهر (Back)${state.duplexFlip === 'long' ? ' - مقلوب 180°' : ''}`,
+                    sheet.back.left,
+                    sheet.back.right,
+                    state.duplexFlip === 'long'
+                );
+
+                body.appendChild(frontEl);
+                body.appendChild(backEl);
+                card.appendChild(body);
+                previewContainer.appendChild(card);
+            }
+        }
+
+        function createSidePreviewElement(title, leftPageNum, rightPageNum, isRotated180) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flex flex-col items-center';
+
+            const label = document.createElement('div');
+            label.className = 'text-[11px] font-bold text-slate-600 mb-2 flex items-center gap-1.5';
+            label.innerHTML = `<span>${title}</span>`;
+            wrapper.appendChild(label);
+
+            // Spread container (Landscape aspect ratio)
+            const spread = document.createElement('div');
+            spread.className = 'relative w-full max-w-[380px] aspect-[1.414/1] bg-white rounded-md sheet-shadow paper-texture flex overflow-hidden border border-slate-200 transition-transform duration-300';
+            if (isRotated180) {
+                spread.style.transform = 'rotate(180deg)';
+            }
+
+            // Crop marks visual
+            if (state.enableCropMarks) {
+                const cm = 'position:absolute;width:8px;height:8px;border-color:#0f172a;z-index:20;';
+                spread.innerHTML += `
+                    <div style="${cm}top:2px;left:2px;border-top:1px solid;border-left:1px solid;"></div>
+                    <div style="${cm}top:2px;right:2px;border-top:1px solid;border-right:1px solid;"></div>
+                    <div style="${cm}bottom:2px;left:2px;border-bottom:1px solid;border-left:1px solid;"></div>
+                    <div style="${cm}bottom:2px;right:2px;border-bottom:1px solid;border-right:1px solid;"></div>
+                `;
+            }
+
+            // Fold Line Visual
+            if (state.enableFoldLine) {
+                const foldLine = document.createElement('div');
+                foldLine.style.position = 'absolute';
+                foldLine.style.left = '50%';
+                foldLine.style.top = '0';
+                foldLine.style.bottom = '0';
+                foldLine.style.width = '0px';
+                foldLine.style.transform = 'translateX(-50%)';
+                foldLine.style.zIndex = '15';
+                foldLine.style.borderLeft = `${Math.max(1, state.foldWidth)}px ${state.foldStyle} ${state.foldColor}`;
+                spread.appendChild(foldLine);
+            }
+
+            // Note: In HTML RTL, flex-direction goes right-to-left by default. Force LTR inside the spread so physical Left/Right matches printed paper.
+            spread.dir = 'ltr';
+
+            const leftSlot = createPageSlot(leftPageNum);
+            const rightSlot = createPageSlot(rightPageNum);
+
+            spread.appendChild(leftSlot);
+            spread.appendChild(rightSlot);
+
+            wrapper.appendChild(spread);
+
+            // Caption below sheet
+            const caption = document.createElement('div');
+            caption.className = 'text-[11px] text-slate-500 mt-1.5 font-mono';
+            caption.dir = 'ltr';
+            caption.textContent = `[ ${leftPageNum ? 'ص ' + leftPageNum : 'فارغة'} | ${rightPageNum ? 'ص ' + rightPageNum : 'فارغة'} ]`;
+            wrapper.appendChild(caption);
+
+            return wrapper;
+        }
+
+        function createPageSlot(pageNum) {
+            const slot = document.createElement('div');
+            slot.className = 'w-1/2 h-full flex items-center justify-center p-1 relative overflow-hidden';
+
+            if (!pageNum) {
+                slot.innerHTML = `<span class="text-[10px] text-slate-300 font-bold border border-dashed border-slate-200 w-full h-full flex items-center justify-center">فارغة</span>`;
+                return slot;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.className = 'max-w-full max-h-full object-contain shadow-sm bg-white';
+            slot.appendChild(canvas);
+
+            // Render thumbnail asynchronously using PDF.js
+            state.pdfJsDoc.getPage(pageNum).then(page => {
+                const viewport = page.getViewport({ scale: 0.35 });
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                const ctx = canvas.getContext('2d');
+                page.render({ canvasContext: ctx, viewport: viewport });
+            }).catch(() => {});
+
+            // Page number badge
+            const badge = document.createElement('span');
+            badge.className = 'absolute bottom-1 right-1 bg-slate-900/75 text-white text-[9px] font-bold px-1.5 py-0.5 rounded';
+            badge.textContent = pageNum;
+            slot.appendChild(badge);
+
+            return slot;
+        }
+
+        // Hex color to PDF-Lib RGB
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            const r = parseInt(clean.substring(0, 2), 16) / 255;
+            const g = parseInt(clean.substring(2, 4), 16) / 255;
+            const b = parseInt(clean.substring(4, 6), 16) / 255;
+            return PDFLib.rgb(r, g, b);
+        }
+
+        /**
+         * Generate Final Imposed PDF using pdf-lib
+         */
+        async function generatePDF(splitBySignature = false) {
+            if (!state.pdfBytes || !state.signaturesData.length) return;
+
+            const btnAll = document.getElementById('btn-generate-all');
+            const btnSplit = document.getElementById('btn-generate-split');
+            const progContainer = document.getElementById('progress-container');
+            const progBar = document.getElementById('progress-bar');
+            const progPercent = document.getElementById('progress-percent');
+            const progStatus = document.getElementById('progress-status');
+
+            btnAll.disabled = true;
+            btnSplit.disabled = true;
+            progContainer.classList.remove('hidden');
+
+            try {
+                const srcDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
+                const firstPage = srcDoc.getPage(0);
+                const origW = firstPage.getWidth();
+                const origH = firstPage.getHeight();
+
+                // Calculate margins in points
+                const innerPt = (state.marginMode === 'inner' || state.marginMode === 'both') ? state.innerMarginMm * MM_TO_PT : 0;
+                const outerPt = (state.marginMode === 'outer' || state.marginMode === 'both') ? state.outerMarginMm * MM_TO_PT : 0;
+                const tbPt = (state.marginMode !== 'none') ? state.tbMarginMm * MM_TO_PT : 0;
+
+                // Output sheet dimensions (2 pages side by side + margins)
+                const sheetW = (origW * 2) + (innerPt * 2) + (outerPt * 2);
+                const sheetH = origH + (tbPt * 2);
+
+                const totalSidesToProcess = state.signaturesData.reduce((acc, s) => acc + s.sheets.length * 2, 0);
+                let processedSides = 0;
+
+                const foldRgb = hexToRgb(state.foldColor);
+
+                const buildDocumentForSignatures = async (sigsList) => {
+                    const outDoc = await PDFLib.PDFDocument.create();
+                    const embeddedPagesCache = {};
+
+                    const getEmbeddedPage = async (pageNum) => {
+                        if (!pageNum) return null;
+                        if (!embeddedPagesCache[pageNum]) {
+                            const [emb] = await outDoc.embedPdf(srcDoc, [pageNum - 1]);
+                            embeddedPagesCache[pageNum] = emb;
+                        }
+                        return embeddedPagesCache[pageNum];
+                    };
+
+                    for (const sig of sigsList) {
+                        for (const sheet of sig.sheets) {
+                            // Process Front & Back
+                            const sides = [
+                                { data: sheet.front, isBack: false },
+                                { data: sheet.back, isBack: true }
+                            ];
+
+                            for (const side of sides) {
+                                const page = outDoc.addPage([sheetW, sheetH]);
+                                const centerX = sheetW / 2;
+
+                                // Left Slot Position
+                                const leftEmb = await getEmbeddedPage(side.data.left);
+                                if (leftEmb) {
+                                    page.drawPage(leftEmb, {
+                                        x: outerPt,
+                                        y: tbPt,
+                                        width: origW,
+                                        height: origH
+                                    });
+                                }
+
+                                // Right Slot Position
+                                const rightEmb = await getEmbeddedPage(side.data.right);
+                                if (rightEmb) {
+                                    page.drawPage(rightEmb, {
+                                        x: centerX + innerPt,
+                                        y: tbPt,
+                                        width: origW,
+                                        height: origH
+                                    });
+                                }
+
+                                // Center Fold Line
+                                if (state.enableFoldLine) {
+                                    const lineOpts = {
+                                        start: { x: centerX, y: 0 },
+                                        end: { x: centerX, y: sheetH },
+                                        thickness: state.foldWidth,
+                                        color: foldRgb
+                                    };
+                                    if (state.foldStyle === 'dashed') {
+                                        lineOpts.dashArray = [4, 4];
+                                    }
+                                    page.drawLine(lineOpts);
+                                }
+
+                                // Crop Marks
+                                if (state.enableCropMarks) {
+                                    const cmLen = 12;
+                                    const cmColor = PDFLib.rgb(0, 0, 0);
+                                    const cmThick = 0.5;
+                                    const corners = [
+                                        // Top Left
+                                        { s: {x: 0, y: sheetH - cmLen}, e: {x: 0, y: sheetH} },
+                                        { s: {x: 0, y: sheetH}, e: {x: cmLen, y: sheetH} },
+                                        // Top Right
+                                        { s: {x: sheetW, y: sheetH - cmLen}, e: {x: sheetW, y: sheetH} },
+                                        { s: {x: sheetW - cmLen, y: sheetH}, e: {x: sheetW, y: sheetH} },
+                                        // Bottom Left
+                                        { s: {x: 0, y: 0}, e: {x: 0, y: cmLen} },
+                                        { s: {x: 0, y: 0}, e: {x: cmLen, y: 0} },
+                                        // Bottom Right
+                                        { s: {x: sheetW, y: 0}, e: {x: sheetW, y: cmLen} },
+                                        { s: {x: sheetW - cmLen, y: 0}, e: {x: sheetW, y: 0} },
+                                    ];
+                                    corners.forEach(c => page.drawLine({ start: c.s, end: c.e, thickness: cmThick, color: cmColor }));
+                                }
+
+                                // Apply Duplex Rotation & Manual Rotation
+                                let finalRotation = state.manualRotation;
+                                if (side.isBack && state.duplexFlip === 'long') {
+                                    finalRotation = (finalRotation + 180) % 360;
+                                }
+                                if (finalRotation !== 0) {
+                                    page.setRotation(PDFLib.degrees(finalRotation));
+                                }
+
+                                processedSides++;
+                                const pct = Math.round((processedSides / totalSidesToProcess) * 100);
+                                progBar.style.width = `${pct}%`;
+                                progPercent.textContent = `${pct}%`;
+                                progStatus.textContent = `معالجة ملزمة ${sig.sigNumber} - ورقة ${sheet.sheetNumber}`;
+                                await new Promise(r => setTimeout(r, 0)); // Allow UI repaint
+                            }
+                        }
+                    }
+
+                    return await outDoc.save();
+                };
+
+                if (!splitBySignature) {
+                    const pdfBytes = await buildDocumentForSignatures(state.signaturesData);
+                    downloadBytes(pdfBytes, `${state.fileName}_جاهز_للطباعة.pdf`);
+                    showNotification('تم تجهيز الكتاب الكامل وتحميله بنجاح!', 'success');
+                } else {
+                    for (const sig of state.signaturesData) {
+                        const pdfBytes = await buildDocumentForSignatures([sig]);
+                        downloadBytes(pdfBytes, `${state.fileName}_ملزمة_${sig.sigNumber}.pdf`);
+                    }
+                    showNotification(`تم تجهيز وتحميل ${state.signaturesData.length} ملفات (كل ملزمة منفصلة) بنجاح!`, 'success');
+                }
+
+            } catch (err) {
+                console.error(err);
+                showNotification('حدث خطأ أثناء توليد ملف PDF النهائي.', 'error');
+            } finally {
+                btnAll.disabled = false;
+                btnSplit.disabled = false;
+                setTimeout(() => {
+                    progContainer.classList.add('hidden');
+                    progBar.style.width = '0%';
+                }, 1500);
+            }
+        }
+
+        function downloadBytes(bytes, filename) {
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
